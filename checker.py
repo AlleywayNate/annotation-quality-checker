@@ -51,3 +51,16 @@ class QualityReport:
             "low_confidence_count": self.low_confidence_count,
             "duplicate_ids": self.duplicate_ids,
         }
+
+
+def validate_record(record: dict, valid_labels: Optional[set] = None) -> list[str]:
+    """Validate a single annotation record. Returns list of issue strings."""
+    issues = []
+
+    for field_name in REQUIRED_FIELDS:
+        if field_name not in record:
+            issues.append(f"Missing required field: '{field_name}'")
+        elif not str(record[field_name]).strip():
+            issues.append(f"Empty value for required field: '{field_name}'")
+
+    return issues
