@@ -63,4 +63,16 @@ def validate_record(record: dict, valid_labels: Optional[set] = None) -> list[st
         elif not str(record[field_name]).strip():
             issues.append(f"Empty value for required field: '{field_name}'")
 
+    if valid_labels and "label" in record:
+        if record["label"] not in valid_labels:
+            issues.append(f"Invalid label '{record['label']}' — must be one of: {sorted(valid_labels)}")
+
+    if "confidence" in record and record["confidence"] is not None:
+        try:
+            conf = float(record["confidence"])
+            if not (0.0 <= conf <= 1.0):
+                issues.append(f"Confidence {conf} out of range [0.0, 1.0]")
+        except (ValueError, TypeError):
+            issues.append(f"Confidence must be a number, got: '{record['confidence']}'")
+
     return issues
