@@ -59,3 +59,53 @@ def test_non_numeric_confidence_flagged():
 def test_no_valid_labels_skips_label_check():
     issues = validate_record(make_record(label="anything"), valid_labels=None)
     assert not any("label" in i for i in issues)
+
+
+def test_all_valid_dataset():
+    records = [make_record(id="1", confidence=0.9), make_record(id="2", confidence=0.8), make_record(id="3", confidence=0.7)]
+    report = check_dataset(records, VALID_LABELS)
+    assert report.passed
+    assert report.valid_records == 3
+
+def test_completeness_rate_full():
+    records = [make_record(id=str(i)) for i in range(5)]
+    assert check_dataset(records).completeness_rate == 1.0
+
+def test_completeness_rate_partial():
+    records = [make_record(id="1"), {"id": "2", "text": "", "label": "factual", "annotator_id": "ann_01"}]
+    assert check_dataset(records).completeness_rate < 1.0
+
+def test_duplicate_ids_detected():
+    records = [make_record(id="1"), make_record(id="1", text="duplicate")]
+    assert "1" in check_dataset(records).duplicate_ids
+
+def test_no_duplicate_ids():
+    records = [make_record(id=str(i)) for i in range(5)]
+    assert check_dataset(records).duplicate_ids == []
+
+def test_label_distribution_tracked():
+    records = [make_record(id="1", label="factual"), make_record(id="2", label="opinion"), make_record(id="3", label="factual")]
+    report = check_dataset(records)
+    assert report.label_distribution["factual"] == 2
+    assert report.label_distribution["opinion"] == 1
+
+def test_annotator_stats_tracked():
+    records = [make_record(id="1", annotator_id="ann_01"), make_record(id="2", annotator_id="ann_01"), make_record(id="3", annotator_id="ann_02")]
+    report = check_dataset(records)
+    assert report.annotator_stats["ann_01"] == 2
+    assert report.annotator_stats["ann_02"] == 1
+
+def test_low_confidence_counted():
+    records = [make_record(id="1", confidence=0.3), make_record(id="2", confidence=0.5), make_record(id="3", confidence=0.9)]
+    assert check_dataset(records, low_confidence_threshold=0.6).low_confidence_count == 2
+
+def test_empty_dataset():
+    report = check_dataset([])
+    assert report.total_records == 0
+    assert report.completeness_rate == 0.0
+    assert report.passed
+
+def test_to_dict_structure():
+    d = check_dataset([make_record()]).to_dict()
+    for key in ["total_records", "valid_records", "completeness_rate", "passed", "issue_count", "label_distribution", "annotator_stats"]:
+        assert key in d
